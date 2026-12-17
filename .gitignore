@@ -1,0 +1,37 @@
+# Dependencias y builds
+node_modules/
+.next/
+out/
+tsconfig.tsbuildinfo
+
+# Variables de entorno locales
+.env
+.env.local
+.env*.local
+
+# Base de datos local y respaldos
+data/*.db
+data/*.db-wal
+data/*.db-shm
+data/*.db-journal
+data/*.bak
+data/*.zip
+data/jhomofit_database.json
+data/backups/
+data/.session-secret
+
+# Fotos de progreso locales
+data/photos/
+public/photos/
+
+# Artefactos temporales de pruebas
+.test-tmp/
+test-results/
+playwright-report/
+
+# Logs
+*.log
+
+# Sistema
+.DS_Store
+Thumbs.db

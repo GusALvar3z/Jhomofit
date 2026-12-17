@@ -1,0 +1,76 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    @apply bg-[#0F0F12] text-zinc-100 antialiased;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+}
+
+/* Custom scrollbar for premium SaaS look */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #0F0F12;
+}
+::-webkit-scrollbar-thumb {
+  background: #27272A;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #FF5722;
+}
+
+/* En Pagos, imprimir genera únicamente el cierre de caja en colores legibles. */
+@media print {
+  @page {
+    margin: 14mm;
+  }
+
+  body:has(#payment-closing) {
+    background: #fff !important;
+  }
+
+  body:has(#payment-closing) * {
+    visibility: hidden !important;
+  }
+
+  body:has(#payment-closing) #payment-closing,
+  body:has(#payment-closing) #payment-closing * {
+    visibility: visible !important;
+  }
+
+  body:has(#payment-closing) #payment-closing {
+    position: absolute !important;
+    top: 0 !important;
+    left: 0 !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: #fff !important;
+    color: #18181b !important;
+    box-shadow: none !important;
+  }
+
+  body:has(#payment-closing) #payment-closing * {
+    color: #18181b !important;
+    background-color: transparent !important;
+    border-color: #d4d4d8 !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+
+  body:has(#payment-closing) #payment-closing button {
+    display: none !important;
+  }
+
+  body:has(#payment-closing) #payment-closing table {
+    border-collapse: collapse !important;
+  }
+}

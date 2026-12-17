@@ -1,0 +1,36 @@
+# JHOMOFIT STUDIO - ejecucion local con Docker
+# Uso: docker compose up -d --build   (o doble clic en INICIAR_JHOMOFIT.bat)
+
+services:
+  jhomofit:
+    build: .
+    image: jhomofit-studio:1.0.0
+    container_name: jhomofit
+    restart: unless-stopped
+
+    ports:
+      # "PUERTO_DEL_PC:3002"  -> si el 3002 esta ocupado, cambia solo el de la izquierda
+      - "3002:3002"
+
+    environment:
+      NODE_ENV: production
+      # Se lee del archivo .env que esta junto a este compose.
+      # Obligatorio: sin secreto, las sesiones no son seguras.
+      JHOMOFIT_SESSION_SECRET: ${JHOMOFIT_SESSION_SECRET:?Falta JHOMOFIT_SESSION_SECRET. Copia .env.example a .env o ejecuta INICIAR_JHOMOFIT.bat}
+      # Ajusta si vives en otra zona horaria.
+      TZ: America/Lima
+
+    volumes:
+      # SQLite + fotos de progreso. Sin este volumen se pierde todo al recrear el contenedor.
+      - jhomofit_data:/app/data
+
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3002/login').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 25s
+
+volumes:
+  jhomofit_data:
+    name: jhomofit_data
