@@ -9,6 +9,7 @@ import {
   type PhotoSlot,
 } from '@/lib/photo-storage';
 
+export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
 const SLOT_FIELDS: Record<PhotoSlot, keyof ProgressPhoto> = {

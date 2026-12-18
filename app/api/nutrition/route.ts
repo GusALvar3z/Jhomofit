@@ -2,6 +2,9 @@ import { NextResponse } from 'next/server';
 import { getDb, saveDb, type NutritionPlan } from '@/lib/db';
 import { logAction } from '@/lib/audit';
 
+export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';
+
 function toNumber(value: unknown): number {
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : 0;

@@ -5,6 +5,9 @@ import db from '@/lib/sqlite-db';
 import { SESSION_COOKIE, verifySessionToken } from '@/lib/session';
 import { logAction } from '@/lib/audit';
 
+export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';
+
 export async function POST(request: Request) {
   const cookieStore = await cookies();
   const session = await verifySessionToken(cookieStore.get(SESSION_COOKIE)?.value);

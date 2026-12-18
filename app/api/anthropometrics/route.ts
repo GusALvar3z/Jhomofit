@@ -2,6 +2,9 @@ import { NextResponse } from 'next/server';
 import { getDb, saveDb, type Anthropometric } from '@/lib/db';
 import { logAction } from '@/lib/audit';
 
+export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';
+
 const NUMERIC_FIELDS: (keyof Anthropometric)[] = [
   'weight',
   'targetWeight',

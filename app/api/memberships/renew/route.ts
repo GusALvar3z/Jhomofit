@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getDb, saveDb, type Membership, type Payment } from '@/lib/db';
 import { logAction } from '@/lib/audit';
 
+export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
 function toNumber(value: unknown, fallback = 0): number {

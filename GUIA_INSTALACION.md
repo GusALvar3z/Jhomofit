@@ -23,11 +23,14 @@ Todo corre dentro de un contenedor Docker: la aplicación, la base de datos SQLi
 ## 2. Instalar Docker Desktop (una sola vez)
 
 1. Descarga Docker Desktop desde **https://www.docker.com/products/docker-desktop/**
-2. Ejecuta el instalador y deja las opciones por defecto (usa WSL 2).
+2. Ejecuta el instalador **como administrador** (clic derecho → *Ejecutar como administrador*) y deja las opciones por defecto (usa WSL 2).
 3. **Reinicia la PC** cuando lo pida.
 4. Abre **Docker Desktop** y espera hasta que abajo a la izquierda diga **“Engine running”** (motor en ejecución).
 
-> Si Windows pide activar la virtualización, acepta. Docker no arranca sin eso.
+> Si Windows pide activar la virtualización o *Virtual Machine Platform*, acepta. Docker no arranca sin eso.
+> Si Windows bloquea instaladores como Git o Docker con *“La aplicación que intenta instalar no es una aplicación comprobada por Microsoft”*, ve a **Configuración → Aplicaciones → Aplicaciones y características → Elige de dónde quieres obtener aplicaciones** y cámbialo a **Cualquier lugar**.
+> Si Docker se queda en *“WSL needs updating”* o falla `wsl --update` con error `0x8024001e`, abre PowerShell como administrador y ejecuta:
+> `wsl --update --web-download` y luego `wsl --set-default-version 2`.
 > Docker Desktop debe estar abierto **cada vez** que quieras usar la app.
 
 ---

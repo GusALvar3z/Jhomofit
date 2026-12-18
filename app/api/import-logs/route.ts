@@ -3,6 +3,9 @@ import { getDb, saveDb } from '@/lib/db';
 import { logAction } from '@/lib/audit';
 import type { WorkoutLog } from '@/lib/db';
 
+export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';
+
 export async function POST(request: Request) {
   const body = await request.json().catch(() => ({}));
   const clientId = String(body?.clientId ?? '');

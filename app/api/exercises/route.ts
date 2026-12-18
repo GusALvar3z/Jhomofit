@@ -3,6 +3,9 @@ import { getDb, saveDb } from '@/lib/db';
 import { logAction } from '@/lib/audit';
 import type { Exercise } from '@/lib/exercises-seed';
 
+export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';
+
 export async function GET() {
   const db = getDb();
   return NextResponse.json({ exercises: db.exercises });

@@ -13,6 +13,7 @@ import {
 } from '@/lib/backup-archive';
 import { PHOTOS_ROOT } from '@/lib/photo-storage';
 
+export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
 const MAX_BACKUP_BYTES = 50 * 1024 * 1024;

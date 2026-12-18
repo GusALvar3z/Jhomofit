@@ -5,23 +5,15 @@ import bcrypt from 'bcryptjs';
 import { EXERCISES_SEED } from './exercises-seed';
 import { applyLegacyMigration } from './legacy-migration';
 
+export type SqliteDatabase = InstanceType<typeof Database>;
+
 const DB_PATH = path.join(process.cwd(), 'data', 'jhomofit_database.db');
-fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
+const LEGACY_JSON = path.join(process.cwd(), 'data', 'jhomofit_database.json');
+const BUSY_TIMEOUT_MS = 15_000;
 
-const globalForDb = globalThis as unknown as { __jhomofitDb?: InstanceType<typeof Database> };
-const db = globalForDb.__jhomofitDb ?? new Database(DB_PATH, { timeout: 10_000 });
+const globalForDb = globalThis as unknown as { __jhomofitDb?: SqliteDatabase };
 
-if (process.env.NODE_ENV !== 'production') {
-  globalForDb.__jhomofitDb = db;
-}
-
-// El timeout se aplica antes de cambiar el journal para tolerar builds y
-// arranques concurrentes sin SQLITE_BUSY.
-db.pragma('busy_timeout = 10000');
-db.pragma('journal_mode = WAL');
-db.pragma('foreign_keys = ON');
-
-db.exec(`
+const SCHEMA_SQL = `
   CREATE TABLE IF NOT EXISTS Users (
     id TEXT PRIMARY KEY,
     username TEXT UNIQUE NOT NULL,
@@ -241,92 +233,161 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_macrocycles_client ON Macrocycles(clientId);
   CREATE INDEX IF NOT EXISTS idx_workoutdays_macro ON WorkoutDays(macrocycleId);
   CREATE INDEX IF NOT EXISTS idx_workoutdays_week ON WorkoutDays(weekNumber);
-`);
+`;
 
-function ensureColumn(table: string, column: string, definition: string) {
-  const columns = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
+function ensureColumn(instance: SqliteDatabase, table: string, column: string, definition: string) {
+  const columns = instance.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
   if (!columns.some((c) => c.name === column)) {
-    db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+    instance.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
   }
 }
 
-// Databases created by the first prototype were missing these columns.
-ensureColumn('Clients', 'healthFlags', 'TEXT');
-ensureColumn('Clients', 'avatarUrl', 'TEXT');
-ensureColumn('Clients', 'adherenceRate', 'REAL DEFAULT 0');
-ensureColumn('Clients', 'consent_data', 'INTEGER DEFAULT 0');
-ensureColumn('Clients', 'consent_photos', 'INTEGER DEFAULT 0');
-ensureColumn('Clients', 'date_accepted', 'TEXT');
-
-function countRows(table: string): number {
-  return (db.prepare(`SELECT count(*) as c FROM ${table}`).get() as { c: number }).c;
+function countRows(instance: SqliteDatabase, table: string): number {
+  return (instance.prepare(`SELECT count(*) as c FROM ${table}`).get() as { c: number }).c;
 }
 
-// Seed the local trainer account if the Users table is empty.
-if (countRows('Users') === 0) {
-  const salt = bcrypt.genSaltSync(10);
-  const hash = bcrypt.hashSync('Jhomofit2026!', salt);
-  db.prepare('INSERT INTO Users (id, username, passwordHash) VALUES (?, ?, ?)').run(
-    'user-1',
-    'jhoelmoises',
-    hash
-  );
+function enableWalWithRetry(instance: SqliteDatabase): void {
+  const currentMode = String(instance.pragma('journal_mode', { simple: true }) ?? '').toLowerCase();
+  if (currentMode === 'wal') return;
+
+  const deadline = Date.now() + BUSY_TIMEOUT_MS;
+  while (true) {
+    try {
+      instance.pragma('journal_mode = WAL');
+      return;
+    } catch (error) {
+      const code = (error as { code?: string })?.code;
+      if (code !== 'SQLITE_BUSY' || Date.now() >= deadline) {
+        throw error;
+      }
+      // Espera breve síncrona sin tocar el event loop si otro proceso cambia el journal a la vez.
+      const waitUntil = Date.now() + 50;
+      while (Date.now() < waitUntil) {
+        // spin breve
+      }
+    }
+  }
 }
 
-// Seed the exercise catalog if this is a fresh database.
-if (countRows('ExerciseCatalog') === 0) {
-  const insertExercise = db.prepare(`
-    INSERT INTO ExerciseCatalog
-      (id, name, primaryMuscle, secondaryMuscle, joint, category, equipment, videoUrl, instructions)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `);
-  const seedExercises = db.transaction(() => {
-    for (const ex of EXERCISES_SEED) {
-      insertExercise.run(
-        ex.id,
-        ex.name,
-        ex.primaryMuscle,
-        ex.secondaryMuscle,
-        ex.joint,
-        ex.category,
-        ex.equipment,
-        ex.videoUrl,
-        ex.instructions
+function initializeSchemaAndSeed(instance: SqliteDatabase): void {
+  const bootstrap = instance.transaction(() => {
+    instance.exec(SCHEMA_SQL);
+
+    // Databases created by the first prototype were missing these columns.
+    ensureColumn(instance, 'Clients', 'healthFlags', 'TEXT');
+    ensureColumn(instance, 'Clients', 'avatarUrl', 'TEXT');
+    ensureColumn(instance, 'Clients', 'adherenceRate', 'REAL DEFAULT 0');
+    ensureColumn(instance, 'Clients', 'consent_data', 'INTEGER DEFAULT 0');
+    ensureColumn(instance, 'Clients', 'consent_photos', 'INTEGER DEFAULT 0');
+    ensureColumn(instance, 'Clients', 'date_accepted', 'TEXT');
+
+    // Seed the local trainer account if the Users table is empty.
+    if (countRows(instance, 'Users') === 0) {
+      const salt = bcrypt.genSaltSync(10);
+      const hash = bcrypt.hashSync('Jhomofit2026!', salt);
+      instance.prepare('INSERT INTO Users (id, username, passwordHash) VALUES (?, ?, ?)').run(
+        'user-1',
+        'jhoelmoises',
+        hash
+      );
+    }
+
+    // Seed the exercise catalog if this is a fresh database.
+    if (countRows(instance, 'ExerciseCatalog') === 0) {
+      const insertExercise = instance.prepare(`
+        INSERT INTO ExerciseCatalog
+          (id, name, primaryMuscle, secondaryMuscle, joint, category, equipment, videoUrl, instructions)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `);
+      for (const ex of EXERCISES_SEED) {
+        insertExercise.run(
+          ex.id,
+          ex.name,
+          ex.primaryMuscle,
+          ex.secondaryMuscle,
+          ex.joint,
+          ex.category,
+          ex.equipment,
+          ex.videoUrl,
+          ex.instructions
+        );
+      }
+    }
+
+    // Seed default branding if missing.
+    if (countRows(instance, 'BrandingConfig') === 0) {
+      instance.prepare(`
+        INSERT INTO BrandingConfig
+          (id, brandName, slug, trainerName, logoPath, primaryColor, secondaryColor, whatsapp)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(
+        'default',
+        'JHOMOFIT STUDIO',
+        'jhomofitapp',
+        'Jhoel Moises',
+        '/logo-jhomofit.png',
+        '#FF5722',
+        '#0F0F12',
+        '+51999999999'
       );
     }
   });
-  seedExercises();
-}
 
-// Seed default branding if missing.
-if (countRows('BrandingConfig') === 0) {
-  db.prepare(`
-    INSERT INTO BrandingConfig
-      (id, brandName, slug, trainerName, logoPath, primaryColor, secondaryColor, whatsapp)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(
-    'default',
-    'JHOMOFIT STUDIO',
-    'jhomofitapp',
-    'Jhoel Moises',
-    '/logo-jhomofit.png',
-    '#FF5722',
-    '#0F0F12',
-    '+51999999999'
-  );
-}
+  // La transacción IMMEDIATE serializa procesos concurrentes al iniciar sobre una base nueva.
+  bootstrap.immediate();
 
-// Migración única desde el JSON del primer prototipo. `applyLegacyMigration`
-// solo escribe si hay diferencias, evitando bloqueos en cada arranque.
-const LEGACY_JSON = path.join(process.cwd(), 'data', 'jhomofit_database.json');
-
-if (fs.existsSync(LEGACY_JSON)) {
-  try {
-    const legacy = JSON.parse(fs.readFileSync(LEGACY_JSON, 'utf-8')) as Record<string, any>;
-    applyLegacyMigration(db, legacy);
-  } catch (error) {
-    console.error('No se pudo migrar el JSON heredado:', error);
+  // Migración única desde el JSON del primer prototipo. `applyLegacyMigration`
+  // solo escribe si hay diferencias, evitando bloqueos en cada arranque.
+  if (fs.existsSync(LEGACY_JSON)) {
+    try {
+      const legacy = JSON.parse(fs.readFileSync(LEGACY_JSON, 'utf-8')) as Record<string, any>;
+      applyLegacyMigration(instance, legacy);
+    } catch (error) {
+      console.error('No se pudo migrar el JSON heredado:', error);
+    }
   }
 }
+
+/**
+ * Abre e inicializa SQLite de forma diferida (solo en runtime) para evitar
+ * bloqueos `SQLITE_BUSY` durante la fase `Collecting page data` de `next build`.
+ */
+export function getSqliteDb(): SqliteDatabase {
+  if (process.env.NEXT_PHASE === 'phase-production-build') {
+    throw new Error('SQLite no debe abrirse ni inicializarse durante next build.');
+  }
+
+  if (globalForDb.__jhomofitDb) {
+    return globalForDb.__jhomofitDb;
+  }
+
+  fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
+  const instance = new Database(DB_PATH, { timeout: BUSY_TIMEOUT_MS });
+
+  try {
+    instance.pragma(`busy_timeout = ${BUSY_TIMEOUT_MS}`);
+    enableWalWithRetry(instance);
+    instance.pragma('foreign_keys = ON');
+    initializeSchemaAndSeed(instance);
+  } catch (error) {
+    try {
+      instance.close();
+    } catch {
+      // ignore close failure
+    }
+    throw error;
+  }
+
+  globalForDb.__jhomofitDb = instance;
+  return instance;
+}
+
+const db = new Proxy({} as SqliteDatabase, {
+  get(_target, prop) {
+    const instance = getSqliteDb();
+    const value = Reflect.get(instance, prop, instance);
+    return typeof value === 'function' ? value.bind(instance) : value;
+  },
+});
 
 export default db;

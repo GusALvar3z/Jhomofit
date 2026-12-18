@@ -2,6 +2,9 @@ import { NextResponse } from 'next/server';
 import db from '@/lib/sqlite-db';
 import { logAction } from '@/lib/audit';
 
+export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';
+
 export async function GET() {
   const templates = db.prepare('SELECT * FROM Templates ORDER BY rowid DESC').all();
   return NextResponse.json(templates);

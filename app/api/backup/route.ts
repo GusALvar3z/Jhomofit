@@ -5,6 +5,9 @@ import { logAction } from '@/lib/audit';
 import { createBackupArchive } from '@/lib/backup-archive';
 import { PHOTOS_ROOT } from '@/lib/photo-storage';
 
+export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';
+
 function fileStamp(date: Date): string {
   const pad = (value: number) => String(value).padStart(2, '0');
   return [

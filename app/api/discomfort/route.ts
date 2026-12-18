@@ -4,6 +4,9 @@ import { getDb, saveDb, type DiscomfortReport } from '@/lib/db';
 import { isDiscomfortZone, painSeverity } from '@/lib/discomfort';
 import { logAction } from '@/lib/audit';
 
+export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';
+
 function normalizeDate(value: unknown): string | null {
   const raw = String(value ?? '').slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) return null;

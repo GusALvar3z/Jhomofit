@@ -3,6 +3,9 @@ import fs from 'fs';
 import path from 'path';
 import { getDb } from '@/lib/db';
 
+export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';
+
 function escapeHtml(value: unknown): string {
   return String(value ?? '').replace(/[&<>"']/g, (character) => {
     switch (character) {

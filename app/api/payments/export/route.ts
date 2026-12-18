@@ -4,6 +4,9 @@ import { toCsv } from '@/lib/csv';
 import { financeMonthKey } from '@/lib/finance';
 import { logAction } from '@/lib/audit';
 
+export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';
+
 function validMonth(value: string): boolean {
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(value)) return false;
   const year = Number(value.slice(0, 4));

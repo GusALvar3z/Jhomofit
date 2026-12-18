@@ -6,6 +6,10 @@ tsconfig.tsbuildinfo
 
 # Datos personales y secretos: NUNCA dentro de la imagen
 data
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
 .env
 .env.local
 .env*.local

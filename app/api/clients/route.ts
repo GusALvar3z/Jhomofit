@@ -3,6 +3,9 @@ import { getDb, saveDb, type Client, type DatabaseSchema } from '@/lib/db';
 import { logAction } from '@/lib/audit';
 import { deleteClientPhotoDirectory } from '@/lib/photo-storage';
 
+export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';
+
 const PAYMENT_STATUSES: Client['paymentStatus'][] = ['Pagado', 'Pendiente', 'Por vencer'];
 
 function toNumber(value: unknown, fallback: number): number {
