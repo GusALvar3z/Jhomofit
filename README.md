@@ -9,7 +9,7 @@ Asegúrate de tener **Docker Desktop** abierto y en ejecución (*Engine running*
 ### 1. Descargar el proyecto
 
 ```bash
-git clone https://github.com/GusALvar3z/Jhomofit-V2
+git clone https://github.com/GusALvar3z/Jhomofit
 cd "Jhomofit proyect"
 ```
 
